@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#b5532a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Ben's Recipes</title>
 <style>
   :root {
@@ -295,7 +296,7 @@
       method: r.method || "",
       source: r.source || "",
       notes: r.notes || "",
-      image: r.image || "",
+      image: safeImage(r.image),
       favorite: !!r.favorite,
       createdAt: r.createdAt || Date.now(),
     };
@@ -417,7 +418,7 @@
           ${ingredients.length ? `<h4>Ingredients</h4><ul>${ingredients.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul>` : ""}
           ${r.method ? `<h4>Method</h4><p>${escapeHtml(r.method)}</p>` : ""}
           ${r.notes ? `<h4>Notes</h4><p>${escapeHtml(r.notes)}</p>` : ""}
-          ${r.source ? `<h4>Source</h4><p><a href="${escapeAttr(r.source)}" target="_blank" rel="noopener">${escapeHtml(r.source)}</a></p>` : ""}
+          ${r.source ? `<h4>Source</h4><p>${sourceLinkHtml(r.source)}</p>` : ""}
           <div class="card-actions">
             <button class="small btn-edit">✏️ Edit</button>
           </div>
@@ -629,6 +630,16 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
   function escapeAttr(s) { return escapeHtml(s); }
+  // Only allow embedded (data:image/...) images — rejects anything else, e.g. from a crafted import.
+  function safeImage(s) { return (typeof s === "string" && /^data:image\//i.test(s)) ? s : ""; }
+  // Only turn http(s) sources into clickable links; anything else (e.g. javascript:) renders as plain text.
+  function sourceLinkHtml(s) {
+    const url = String(s || "");
+    if (/^https?:\/\//i.test(url)) {
+      return `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`;
+    }
+    return escapeHtml(url);
+  }
 
   /* ---------- events ---------- */
   $("#btnAdd").onclick = () => openEdit(null);
